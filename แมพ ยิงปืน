@@ -1,0 +1,936 @@
+-- Nuth Hub UI (LocalScript -> StarterPlayer > StarterPlayerScripts)
+-- กด RightShift เพื่อเปิด/ปิด
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local CONFIG = {
+	Logo      = "rbxthumb://type=Asset&id=75504229091578&w=420&h=420",
+	Banner    = "rbxthumb://type=Asset&id=113734110036486&w=420&h=420",
+}
+
+local RED    = Color3.fromRGB(255, 35, 55)
+local DARK   = Color3.fromRGB(16, 8, 12)
+local BLOOD  = Color3.fromRGB(110, 6, 20)
+local WHITE  = Color3.new(1, 1, 1)
+local BLACK  = Color3.new(0, 0, 0)
+
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+local function round(o, r) new("UICorner", {CornerRadius = UDim.new(0, r)}, o) end
+local function stroke(o, color, thick, trans)
+	return new("UIStroke", {Color = color, Thickness = thick, Transparency = trans or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
+end
+local function grad(o, a, b, rot)
+	return new("UIGradient", {Color = ColorSequence.new(a, b), Rotation = rot or 90}, o)
+end
+local function box(parent, x, y, w, h, color, r, z, trans)
+	local f = new("Frame", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = color, BackgroundTransparency = trans or 0,
+		BorderSizePixel = 0, ZIndex = z or 1}, parent)
+	round(f, r or 0)
+	return f
+end
+local function text(parent, str, x, y, w, h, size, font, color, z, center)
+	return new("TextLabel", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+		BackgroundTransparency = 1, Text = str, TextSize = size, Font = font or Enum.Font.GothamBold,
+		TextColor3 = color or WHITE, RichText = true, ZIndex = z or 2,
+		TextXAlignment = center and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left}, parent)
+end
+local function image(parent, id, x, y, w, h, z, mode)
+	return new("ImageLabel", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+		BackgroundTransparency = 1, Image = id, ZIndex = z or 2,
+		ScaleType = mode or Enum.ScaleType.Fit}, parent)
+end
+local function tween(o, t, props)
+	TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quint), props):Play()
+end
+
+local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
+if pg:FindFirstChild("NuthHub") then pg.NuthHub:Destroy() end
+local gui = new("ScreenGui", {Name = "NuthHub", ResetOnSpawn = false, IgnoreGuiInset = true,
+	DisplayOrder = 50, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	AutoLocalize = false}, pg) -- กันระบบแปลเมนูอัตโนมัติ
+
+local root = new("Frame", {AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .54),
+	Size = UDim2.fromOffset(1415, 840), BackgroundTransparency = 1}, gui)
+local scale = new("UIScale", {}, root)
+local camera = workspace.CurrentCamera
+local function fit()
+	local v = camera.ViewportSize
+	return math.min(v.X / 1600, v.Y / 1060)
+end
+scale.Scale = fit()
+
+-- เงาและแสงเรืองซ้อนหลายชั้น (ทำให้ดูมีมิติ)
+box(root, 14, 26, 1415, 840, BLACK, 34, 0, .55)
+local glows = {}
+for i = 1, 5 do
+	local g = box(root, 0, 0, 1415, 840, BLACK, 30, 1, 1)
+	table.insert(glows, stroke(g, RED, i * 7, .72 + i * .045))
+end
+local main = box(root, 0, 0, 1415, 840, WHITE, 30, 2)
+grad(main, Color3.fromRGB(70, 6, 16), DARK, 65)
+local edge = stroke(main, WHITE, 4)
+local edgeGrad = grad(edge, RED, Color3.fromRGB(255, 170, 180), 45)
+
+-- ===== ส่วนหัว =====
+local header = box(main, 10, 10, 1395, 265, WHITE, 24, 2)
+grad(header, BLOOD, DARK, 20)
+for i, s in ipairs({{430, 40, 420, 14}, {860, 95, 380, 9}, {380, 210, 520, 7}, {820, 235, 460, 12}}) do
+	local slash = box(header, s[1], s[2], s[3], s[4], RED, 8, 2)
+	slash.Rotation = -18
+	new("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(.5, .15), NumberSequenceKeypoint.new(1, 1)})}, slash)
+end
+round(image(root, CONFIG.Logo, 582, 8, 250, 250, 6), 125) -- ครอปเป็นวงกลม
+text(root, "Play  •  Explore  •  Enjoy", 457, 260, 500, 26, 24, Enum.Font.PermanentMarker, WHITE, 7, true)
+local title = text(main, 'Nuth\n<font color="#ff2337">Hub</font>', 50, 25, 420, 190, 86, Enum.Font.PermanentMarker, WHITE, 6, true)
+title.Rotation = -6
+
+-- ===== ปุ่มย่อ / ปิด =====
+local function topButton(x, label, color)
+	box(main, x, 24, 100, 70, BLACK, 16, 6, .4)
+	local b = new("TextButton", {Position = UDim2.fromOffset(x, 18), Size = UDim2.fromOffset(100, 70),
+		BackgroundColor3 = color, Text = label, TextColor3 = WHITE, TextSize = 46,
+		Font = Enum.Font.GothamBold, AutoButtonColor = false, ZIndex = 7}, main)
+	round(b, 16); stroke(b, RED, 2, .2)
+	b.MouseEnter:Connect(function() tween(b, .15, {Position = UDim2.fromOffset(x, 14)}) end)
+	b.MouseLeave:Connect(function() tween(b, .15, {Position = UDim2.fromOffset(x, 18)}) end)
+	return b
+end
+local minBtn = topButton(1145, "–", Color3.fromRGB(36, 18, 24))
+local closeBtn = topButton(1265, "X", Color3.fromRGB(125, 8, 24))
+
+-- ===== เมนูซ้าย =====
+text(main, "👑", 60, 232, 80, 50, 46, nil, RED, 9, true)
+box(main, 140, 260, 260, 3, RED, 2, 3)
+box(main, 408, 285, 3, 535, RED, 2, 3)
+
+local pages, buttons = {}, {}
+local content = box(main, 428, 280, 965, 545, BLACK, 22, 3, .35)
+stroke(content, RED, 2, .4)
+
+-- ===== ระบบธีมสี =====
+local THEMES = {
+	{name = "ขาวดำ", mono = true, banner = "rbxthumb://type=Asset&id=92703101832527&w=420&h=420", preview = Color3.fromRGB(90, 90, 90)},
+	{name = "แดง", banner = CONFIG.Banner, preview = Color3.fromRGB(200, 25, 45)},
+	{name = "น้ำเงิน", hue = .6, preview = Color3.fromRGB(30, 100, 210)},
+	{name = "ม่วง", banner = "rbxthumb://type=Asset&id=111553253206555&w=420&h=420", hue = .76, preview = Color3.fromRGB(130, 50, 200)},
+	{name = "เหลือง", banner = "rbxthumb://type=Asset&id=79421476872707&w=420&h=420", hue = .13, preview = Color3.fromRGB(170, 130, 15)},
+	{name = "เขียว", banner = "rbxthumb://type=Asset&id=95744012883768&w=420&h=420", hue = .36, preview = Color3.fromRGB(25, 140, 65)},
+}
+local theme = THEMES[1] -- ธีมเริ่มต้น
+local originals = {} -- เก็บสีต้นฉบับไว้แปลงเป็นธีมต่าง ๆ
+
+local function recolor(c)
+	local h, sat, v = c:ToHSV()
+	if sat < .02 or (h > .03 and h < .9) then return c end -- ไม่แตะสีขาว ดำ เขียว
+	if theme.mono then return Color3.fromHSV(0, 0, v * (1 - .3 * sat)) end
+	if theme.hue then return Color3.fromHSV(theme.hue, sat, v * (1 - .12 * sat)) end
+	return c
+end
+local function convert(value)
+	if typeof(value) == "Color3" then
+		return recolor(value)
+	elseif typeof(value) == "ColorSequence" then
+		local keys = {}
+		for _, k in ipairs(value.Keypoints) do
+			table.insert(keys, ColorSequenceKeypoint.new(k.Time, recolor(k.Value)))
+		end
+		return ColorSequence.new(keys)
+	end
+	local hex = "#" .. recolor(Color3.fromRGB(255, 35, 55)):ToHex()
+	return (value:gsub("#ff2337", hex))
+end
+local function paint(o, prop, value)
+	originals[o] = originals[o] or {}
+	originals[o][prop] = value
+	o[prop] = convert(value)
+end
+
+-- ===== แจ้งเตือนมุมจอ =====
+local toasts = new("Frame", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 70),
+	Size = UDim2.fromOffset(240, 300), BackgroundTransparency = 1, ZIndex = 20}, gui)
+new("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, toasts)
+local function notify(message)
+	if not toasts.Parent then return end
+	local t = new("TextLabel", {Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = DARK,
+		BackgroundTransparency = .15, Text = message, TextColor3 = WHITE, TextSize = 16,
+		Font = Enum.Font.GothamBold, ZIndex = 21}, toasts)
+	round(t, 10)
+	stroke(t, convert(RED), 2)
+	task.delay(2, function() t:Destroy() end)
+end
+local function state(name, on) notify(name .. (on and " : เปิด" or " : ปิด")) end
+
+local function select(name)
+	for n, p in pairs(pages) do p.Visible = (n == name) end
+	for n, b in pairs(buttons) do
+		local on = n == name
+		paint(b.grad, "Color", ColorSequence.new(on and Color3.fromRGB(255, 50, 65) or Color3.fromRGB(45, 24, 32),
+			on and Color3.fromRGB(150, 0, 22) or DARK))
+		paint(b.line, "Color", on and Color3.fromRGB(255, 160, 170) or Color3.fromRGB(105, 50, 65))
+		b.line.Thickness = on and 3 or 2
+		b.arrow.Visible = on
+	end
+end
+
+local menu = {{"Home", "🏠"}, {"ผู้เล่น", "👤"}, {"ล็อกผู้เล่น", "🎯"}, {"Stats", "📊"},
+	{"Teleport", "📍"}, {"Settings", "⚙️"}}
+for i, m in ipairs(menu) do
+	local name, y = m[1], 295 + (i - 1) * 88
+	box(main, 30, y + 7, 355, 74, BLACK, 18, 3, .3)
+	local b = new("TextButton", {Position = UDim2.fromOffset(30, y), Size = UDim2.fromOffset(355, 74),
+		BackgroundColor3 = WHITE, Text = "", AutoButtonColor = false, ZIndex = 4}, main)
+	round(b, 18)
+	box(b, 14, 4, 327, 2, WHITE, 2, 1, .75) -- ขอบแสงด้านบน
+	text(b, m[2], 24, 0, 70, 74, 40, nil, WHITE, 2, true)
+	text(b, name, 130, 0, 170, 74, 30)
+	buttons[name] = {grad = grad(b, DARK, DARK), line = stroke(b, RED, 2),
+		arrow = text(b, "»", 290, -4, 50, 74, 52, nil, WHITE, 2, true)}
+	b.MouseEnter:Connect(function() tween(b, .2, {Position = UDim2.fromOffset(40, y)}) end)
+	b.MouseLeave:Connect(function() tween(b, .2, {Position = UDim2.fromOffset(30, y)}) end)
+	b.Activated:Connect(function() select(name) end)
+	pages[name] = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		ZIndex = 4, Visible = false}, content)
+	if name ~= "Home" then
+		text(pages[name], m[2] .. "  " .. name, 30, 25, 600, 50, 36)
+		if name ~= "ผู้เล่น" and name ~= "ล็อกผู้เล่น" and name ~= "Stats" and name ~= "Teleport" then
+			text(pages[name], "หน้านี้ยังว่าง พร้อมให้เพิ่มเมนูของคุณ", 0, 250, 965, 40, 26,
+				Enum.Font.Gotham, Color3.fromRGB(190, 160, 168), 2, true)
+		end
+	end
+end
+
+
+-- ==========================================
+-- 👤 หน้า "ผู้เล่น" : Speed / Noclip / High Jump
+-- สำหรับทดสอบใน Experience ของผู้พัฒนาเอง
+-- ==========================================
+local player = Players.LocalPlayer
+local playerPage = pages["ผู้เล่น"]
+
+-- เปลี่ยนสีปุ่ม ON/OFF โดยให้ระบบธีมจำสีไว้
+local function setColor(btn, on)
+	paint(btn, "BackgroundColor3", on and Color3.fromRGB(150, 10, 30) or Color3.fromRGB(65, 20, 30))
+end
+
+local speedEnabled = false
+local noclipEnabled = false
+local jumpEnabled = false
+
+local speedValue = 32
+local baseWalkSpeed = 16
+local baseJumpPower = 50
+local baseJumpHeight = 7.2
+
+local noclipConnection
+local savedCollisions = {}
+
+local function getHumanoid()
+	local character = player.Character
+	if not character then return nil end
+	return character:FindFirstChildOfClass("Humanoid")
+end
+
+-- จำค่าเดิมของตัวละครที่เกิดอยู่แล้ว
+local h0 = getHumanoid()
+if h0 then
+	baseWalkSpeed, baseJumpPower, baseJumpHeight = h0.WalkSpeed, h0.JumpPower, h0.JumpHeight
+end
+
+-- การ์ดแต่ละฟังก์ชัน
+local function makePlayerCard(y, iconText, titleText, description)
+	local card = box(playerPage, 25, y, 915, 100, DARK, 18, 5)
+	stroke(card, RED, 2, .45)
+	text(card, iconText, 18, 12, 76, 86, 46, nil, WHITE, 6, true)
+	text(card, titleText, 108, 13, 450, 36, 26, Enum.Font.GothamBold, WHITE, 6)
+	text(card, description, 108, 53, 550, 32, 18, Enum.Font.Gotham,
+		Color3.fromRGB(190, 170, 180), 6)
+	return card
+end
+
+local function makePlayerToggle(card, callback)
+	local button = new("TextButton", {
+		Position = UDim2.fromOffset(745, 29),
+		Size = UDim2.fromOffset(145, 54),
+		BackgroundColor3 = Color3.fromRGB(65, 20, 30),
+		Text = "OFF",
+		TextColor3 = WHITE,
+		TextSize = 22,
+		Font = Enum.Font.GothamBold,
+		AutoButtonColor = false,
+		ZIndex = 8
+	}, card)
+	round(button, 14)
+	stroke(button, RED, 2)
+
+	local enabled = false
+	local function flip()
+		enabled = not enabled
+		button.Text = enabled and "ON" or "OFF"
+		setColor(button, enabled)
+		callback(enabled)
+	end
+	button.Activated:Connect(flip)
+	return button, flip
+end
+
+-- 1) วิ่งเร็ว พร้อมช่องกำหนดความเร็ว
+local speedCard = makePlayerCard(
+	85, "⚡", "วิ่งเร็ว (Speed)", "กำหนดความเร็ว แล้วกด ON เพื่อใช้งาน"
+)
+
+local speedInput = new("TextBox", {
+	Position = UDim2.fromOffset(585, 31),
+	Size = UDim2.fromOffset(125, 50),
+	BackgroundColor3 = Color3.fromRGB(35, 15, 22),
+	Text = tostring(speedValue),
+	PlaceholderText = "16 - 100",
+	TextColor3 = WHITE,
+	TextSize = 22,
+	Font = Enum.Font.GothamBold,
+	ClearTextOnFocus = false,
+	ZIndex = 8
+}, speedCard)
+round(speedInput, 12)
+stroke(speedInput, RED, 2)
+
+local function applySpeed()
+	local humanoid = getHumanoid()
+	if humanoid then
+		humanoid.WalkSpeed = speedEnabled and speedValue or baseWalkSpeed
+	end
+end
+
+makePlayerToggle(speedCard, function(on)
+	speedEnabled = on
+	applySpeed()
+	state("Speed", on)
+end)
+
+speedInput.FocusLost:Connect(function()
+	local value = tonumber(speedInput.Text)
+	if value then
+		speedValue = math.clamp(value, 16, 100)
+	end
+	speedInput.Text = tostring(speedValue)
+	if speedEnabled then applySpeed() end
+end)
+
+-- 2) Noclip: ปิดการชนของชิ้นส่วนตัวละครในเกมของผู้พัฒนาเอง
+local noclipCard = makePlayerCard(
+	195, "👻", "เดินทะลุกำแพง (Noclip)", "เปิด/ปิดการชนของตัวละคร"
+)
+
+local function restoreCollisions()
+	for part, original in pairs(savedCollisions) do
+		if part and part.Parent then
+			part.CanCollide = original
+		end
+	end
+	table.clear(savedCollisions)
+end
+
+local function setNoclip(on)
+	noclipEnabled = on
+
+	if noclipConnection then
+		noclipConnection:Disconnect()
+		noclipConnection = nil
+	end
+
+	if not on then
+		restoreCollisions()
+		return
+	end
+
+	noclipConnection = RunService.Stepped:Connect(function()
+		local character = player.Character
+		if not character then return end
+
+		for _, part in ipairs(character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				if savedCollisions[part] == nil then
+					savedCollisions[part] = part.CanCollide
+				end
+				part.CanCollide = false
+			end
+		end
+	end)
+end
+
+local _, toggleNoclip = makePlayerToggle(noclipCard, function(on)
+	setNoclip(on)
+	state("Noclip", on)
+end)
+
+-- 3) กระโดดสูง
+local jumpCard = makePlayerCard(
+	305, "🚀", "กระโดดสูง (High Jump)", "เพิ่มความสูงในการกระโดดของตัวละคร"
+)
+
+local function applyJump()
+	local humanoid = getHumanoid()
+	if not humanoid then return end
+
+	if jumpEnabled then
+		if humanoid.UseJumpPower then
+			humanoid.JumpPower = 100
+		else
+			humanoid.JumpHeight = 20
+		end
+	else
+		humanoid.JumpPower = baseJumpPower
+		humanoid.JumpHeight = baseJumpHeight
+	end
+end
+
+makePlayerToggle(jumpCard, function(on)
+	jumpEnabled = on
+	applyJump()
+	state("High Jump", on)
+end)
+
+-- 4) บิน : จอยสติ๊ก/WASD เคลื่อนที่, Space หรือ ▲ ขึ้น, Ctrl หรือ ▼ ลง
+local flySpeed = 50
+local flyConnection
+local upHeld, downHeld = false, false
+
+local function holdButton(label, offsetY, set)
+	local b = new("TextButton", {Position = UDim2.new(1, -90, .5, offsetY), Size = UDim2.fromOffset(64, 64),
+		BackgroundColor3 = DARK, Text = label, TextColor3 = WHITE, TextSize = 28,
+		Font = Enum.Font.GothamBold, Visible = false, ZIndex = 10}, gui)
+	round(b, 16); stroke(b, RED, 2)
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then set(true) end
+	end)
+	b.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then set(false) end
+	end)
+	return b
+end
+local upButton = holdButton("▲", -90, function(v) upHeld = v end)
+local downButton = holdButton("▼", -10, function(v) downHeld = v end)
+
+local function setFly(on)
+	upButton.Visible, downButton.Visible = on, on
+	upHeld, downHeld = false, false
+	if flyConnection then flyConnection:Disconnect(); flyConnection = nil end
+	if not on then return end
+	flyConnection = RunService.Heartbeat:Connect(function(dt)
+		local humanoid = getHumanoid()
+		local rootPart = humanoid and humanoid.RootPart
+		if not rootPart then return end
+		local typing = UIS:GetFocusedTextBox() ~= nil
+		local vertical = 0
+		if upHeld or (not typing and UIS:IsKeyDown(Enum.KeyCode.Space)) then vertical += 1 end
+		if downHeld or (not typing and UIS:IsKeyDown(Enum.KeyCode.LeftControl)) then vertical -= 1 end
+		local move = humanoid.MoveDirection + Vector3.new(0, vertical, 0)
+		rootPart.AssemblyLinearVelocity = move * flySpeed + Vector3.new(0, workspace.Gravity * dt, 0)
+	end)
+end
+
+local flyCard = makePlayerCard(415, "🕊️", "บิน (Fly)", "Space/▲ ขึ้น, Ctrl/▼ ลง")
+local flyInput = new("TextBox", {Position = UDim2.fromOffset(585, 25), Size = UDim2.fromOffset(125, 50),
+	BackgroundColor3 = Color3.fromRGB(35, 15, 22), Text = tostring(flySpeed), TextColor3 = WHITE,
+	TextSize = 22, Font = Enum.Font.GothamBold, ClearTextOnFocus = false, ZIndex = 8}, flyCard)
+round(flyInput, 12); stroke(flyInput, RED, 2)
+flyInput.FocusLost:Connect(function()
+	flySpeed = math.clamp(tonumber(flyInput.Text) or flySpeed, 10, 200)
+	flyInput.Text = tostring(flySpeed)
+end)
+local _, toggleFly = makePlayerToggle(flyCard, function(on)
+	setFly(on)
+	state("Fly", on)
+end)
+
+-- รองรับการเกิดใหม่
+local respawnConnection = player.CharacterAdded:Connect(function(character)
+	local humanoid = character:WaitForChild("Humanoid")
+	baseWalkSpeed = humanoid.WalkSpeed
+	baseJumpPower = humanoid.JumpPower
+	baseJumpHeight = humanoid.JumpHeight
+
+	table.clear(savedCollisions)
+	task.wait(0.15)
+
+	if speedEnabled then applySpeed() end
+	if jumpEnabled then applyJump() end
+	-- Noclip connection จะตรวจจับตัวละครใหม่ให้อัตโนมัติ
+end)
+
+-- ==========================================
+-- 🎯 หน้า "ล็อกผู้เล่น" : Camera Lock / Highlight
+-- ระบบตัวอย่างสำหรับ Experience ที่ผู้พัฒนาสร้างเอง
+-- ==========================================
+local lockPage = pages["ล็อกผู้เล่น"]
+local lockEnabled = false
+local lockPartName = "Head"
+local allowThroughWalls = false
+local highlightEnabled = false
+local highlightColorIndex = 1
+local highlightColors = {
+	{name = "แดง", color = Color3.fromRGB(255, 45, 65)},
+	{name = "เหลือง", color = Color3.fromRGB(255, 220, 55)},
+	{name = "ม่วง", color = Color3.fromRGB(170, 80, 255)},
+	{name = "เขียว", color = Color3.fromRGB(55, 235, 125)},
+	{name = "ฟ้า", color = Color3.fromRGB(55, 190, 255)},
+	{name = "ขาว", color = Color3.fromRGB(245, 245, 255)},
+}
+local highlightObjects = {}
+local tune = {strength = 18, radius = 300, distance = 500} -- ค่าที่ปรับได้ในหน้า Stats
+local lockConnection
+
+local function lockCard(y, iconText, titleText, descText)
+	local card = box(lockPage, 25, y, 915, 86, DARK, 17, 5)
+	stroke(card, RED, 2, .45)
+	text(card, iconText, 16, 8, 72, 78, 42, nil, WHITE, 6, true)
+	text(card, titleText, 100, 10, 500, 34, 24, Enum.Font.GothamBold, WHITE, 6)
+	text(card, descText, 100, 48, 590, 30, 16, Enum.Font.Gotham, Color3.fromRGB(190, 170, 180), 6)
+	return card
+end
+
+local function lockButton(card, x, label, callback, width)
+	local b = new("TextButton", {
+		Position = UDim2.fromOffset(x, 18), Size = UDim2.fromOffset(width or 145, 50),
+		BackgroundColor3 = Color3.fromRGB(65, 20, 30), Text = label,
+		TextColor3 = WHITE, TextSize = 19, Font = Enum.Font.GothamBold,
+		AutoButtonColor = false, ZIndex = 8
+	}, card)
+	round(b, 12); stroke(b, RED, 2)
+	b.Activated:Connect(callback)
+	return b
+end
+
+local function isVisible(targetCharacter, targetPart)
+	if allowThroughWalls then return true end
+	local origin = camera.CFrame.Position
+	local direction = targetPart.Position - origin
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {player.Character}
+	local result = workspace:Raycast(origin, direction, params)
+	return result == nil or result.Instance:IsDescendantOf(targetCharacter)
+end
+
+local function getBestTarget()
+	local bestPlayer, bestPart, bestScore = nil, nil, math.huge
+	local viewport = camera.ViewportSize
+	local center = Vector2.new(viewport.X / 2, viewport.Y / 2)
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= player and other.Character then
+			local humanoid = other.Character:FindFirstChildOfClass("Humanoid")
+			local part = other.Character:FindFirstChild(lockPartName)
+			if not part and lockPartName == "Body" then
+				part = other.Character:FindFirstChild("HumanoidRootPart")
+			end
+			if humanoid and humanoid.Health > 0 and part and part:IsA("BasePart") then
+				local distance = (part.Position - camera.CFrame.Position).Magnitude
+				local screenPoint, onScreen = camera:WorldToViewportPoint(part.Position)
+				if onScreen and screenPoint.Z > 0 and distance <= tune.distance and isVisible(other.Character, part) then
+					local score = (Vector2.new(screenPoint.X, screenPoint.Y) - center).Magnitude
+					if score < bestScore and score <= tune.radius then
+						bestScore, bestPlayer, bestPart = score, other, part
+					end
+				end
+			end
+		end
+	end
+	return bestPlayer, bestPart
+end
+
+local lockCard1 = lockCard(82, "🎯", "ล็อกเป้าหมาย", "หันกล้องติดตามผู้เล่นที่อยู่ใกล้จุดกึ่งกลางหน้าจอ")
+local lockToggle
+local function toggleLock()
+	lockEnabled = not lockEnabled
+	lockToggle.Text = lockEnabled and "ON" or "OFF"
+	setColor(lockToggle, lockEnabled)
+	state("ล็อกเป้า", lockEnabled)
+end
+lockToggle = lockButton(lockCard1, 745, "OFF", toggleLock)
+
+local lockCard2 = lockCard(174, "🧭", "ตำแหน่งที่ล็อก", "เลือกส่วนหัวหรือบริเวณลำตัวของตัวละคร")
+local partButton
+partButton = lockButton(lockCard2, 735, "หัว", function()
+	lockPartName = lockPartName == "Head" and "Body" or "Head"
+	partButton.Text = lockPartName == "Head" and "หัว" or "ลำตัว"
+end, 155)
+
+local lockCard3 = lockCard(266, "🧱", "ตรวจจับผ่านกำแพง", "เปิดเพื่อให้ล็อกเป้าหมายได้แม้มีสิ่งกีดขวาง")
+local wallToggle
+wallToggle = lockButton(lockCard3, 745, "OFF", function()
+	allowThroughWalls = not allowThroughWalls
+	wallToggle.Text = allowThroughWalls and "ON" or "OFF"
+	setColor(wallToggle, allowThroughWalls)
+end)
+
+local function removeHighlight(other)
+	local h = highlightObjects[other]
+	if h then h:Destroy(); highlightObjects[other] = nil end
+end
+
+local function applyHighlight(other)
+	removeHighlight(other)
+	if not highlightEnabled or other == player or not other.Character then return end
+	local h = Instance.new("Highlight")
+	h.Name = "NuthPlayerHighlight"
+	h.Adornee = other.Character
+	h.FillColor = highlightColors[highlightColorIndex].color
+	h.OutlineColor = highlightColors[highlightColorIndex].color
+	h.FillTransparency = 0.72
+	h.OutlineTransparency = 0
+	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	h.Parent = other.Character
+	highlightObjects[other] = h
+end
+
+local lockCard4 = lockCard(358, "✨", "ไฮไลท์ผู้เล่น", "แสดงเส้นขอบและสีเรืองแสงรอบตัวละครผู้เล่นอื่น")
+local colorButton
+colorButton = lockButton(lockCard4, 565, "สี: แดง", function()
+	highlightColorIndex = highlightColorIndex % #highlightColors + 1
+	colorButton.Text = "สี: " .. highlightColors[highlightColorIndex].name
+	for _, other in ipairs(Players:GetPlayers()) do applyHighlight(other) end
+end, 160)
+local highlightToggle
+local function toggleHighlight()
+	highlightEnabled = not highlightEnabled
+	highlightToggle.Text = highlightEnabled and "ON" or "OFF"
+	setColor(highlightToggle, highlightEnabled)
+	for _, other in ipairs(Players:GetPlayers()) do
+		if highlightEnabled then applyHighlight(other) else removeHighlight(other) end
+	end
+	state("ไฮไลท์", highlightEnabled)
+end
+highlightToggle = lockButton(lockCard4, 745, "OFF", toggleHighlight)
+
+local removingConnection = Players.PlayerRemoving:Connect(removeHighlight)
+
+-- ตรวจซ้ำทุก 0.5 วินาที: ครอบคลุมผู้เล่นเข้าใหม่ เกิดใหม่ และตัวละครที่โหลดช้า
+task.spawn(function()
+	while gui.Parent do
+		if highlightEnabled then
+			for _, other in ipairs(Players:GetPlayers()) do
+				local character = other.Character
+				local h = highlightObjects[other]
+				if other ~= player and character and (not h or h.Parent ~= character or h.Adornee ~= character) then
+					applyHighlight(other)
+				end
+			end
+		end
+		task.wait(0.5)
+	end
+end)
+
+lockConnection = RunService.RenderStepped:Connect(function()
+	if not lockEnabled then return end
+	local targetPlayer, targetPart = getBestTarget()
+	if targetPlayer and targetPart then
+		local origin = camera.CFrame.Position
+		local goal = CFrame.lookAt(origin, targetPart.Position)
+		camera.CFrame = camera.CFrame:Lerp(goal, tune.strength / 100)
+	end
+end)
+
+-- ===== วาร์ปไปหาผู้เล่นที่เลือก =====
+local selectedPlayer
+local selectButton, warpButton
+local warpCard = lockCard(450, "🌀", "วาร์ปไปหาผู้เล่น", "กดชื่อเพื่อเลือกคน แล้วกดวาร์ป")
+
+selectButton = lockButton(warpCard, 490, "เลือกผู้เล่น", function()
+	local others = {}
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= player then table.insert(others, other) end
+	end
+	local index = table.find(others, selectedPlayer) or 0
+	selectedPlayer = others[index % #others + 1]
+	selectButton.Text = selectedPlayer and selectedPlayer.DisplayName or "ไม่มีผู้เล่นอื่น"
+end, 240)
+selectButton.TextTruncate = Enum.TextTruncate.AtEnd
+
+warpButton = lockButton(warpCard, 745, "วาร์ป", function()
+	local character = player.Character
+	local humanoid = getHumanoid()
+	local targetCharacter = selectedPlayer and selectedPlayer.Character
+	local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+	if character and humanoid and targetRoot then
+		humanoid.Sit = false
+		character:PivotTo(targetRoot.CFrame * CFrame.new(0, 0, 4)) -- ไปยืนข้างหลัง
+	else
+		warpButton.Text = "ไม่พบตัว"
+		task.delay(1, function() warpButton.Text = "วาร์ป" end)
+	end
+end)
+
+local leaveConnection = Players.PlayerRemoving:Connect(function(other)
+	if other == selectedPlayer then
+		selectedPlayer = nil
+		selectButton.Text = "เลือกผู้เล่น"
+	end
+end)
+
+-- ===== หน้า Stats : ปรับค่ากล้อง =====
+local baseFov = camera.FieldOfView
+tune.fov = math.floor(baseFov + .5)
+
+local refreshers = {}
+local defaults = {strength = tune.strength, radius = tune.radius, distance = tune.distance, fov = tune.fov}
+
+local function tuneRow(y, label, key, min, max, step, apply)
+	local card = box(pages.Stats, 25, y, 915, 96, DARK, 17, 5)
+	stroke(card, RED, 2, .45)
+	text(card, label, 30, 0, 480, 96, 26, Enum.Font.GothamBold, WHITE, 6)
+	local value = text(card, tostring(tune[key]), 650, 0, 150, 96, 30, nil, WHITE, 6, true)
+	local function change(amount)
+		tune[key] = math.clamp(tune[key] + amount, min, max)
+		value.Text = tostring(tune[key])
+		if apply then apply() end
+	end
+	table.insert(refreshers, function()
+		value.Text = tostring(tune[key])
+	end)
+	lockButton(card, 560, "−", function() change(-step) end, 80)
+	lockButton(card, 810, "+", function() change(step) end, 80)
+end
+
+tuneRow(90, "🧲 แรงดูดกล้อง (%)", "strength", 2, 100, 4)
+tuneRow(198, "⭕ รัศมีล็อกจากกลางจอ", "radius", 50, 800, 50)
+tuneRow(306, "📏 ระยะล็อกสูงสุด", "distance", 50, 2000, 50)
+tuneRow(414, "🔭 มุมมองกล้อง (FOV)", "fov", 40, 120, 5, function()
+	camera.FieldOfView = tune.fov
+end)
+
+local resetButton = lockButton(pages.Stats, 740, "↺ รีเซ็ตค่า", function()
+	for key, value in pairs(defaults) do tune[key] = value end
+	for _, refresh in ipairs(refreshers) do refresh() end
+	camera.FieldOfView = baseFov
+	speedValue, flySpeed = 32, 50
+	speedInput.Text, flyInput.Text = "32", "50"
+	applySpeed()
+	notify("รีเซ็ตค่าแล้ว")
+end, 200)
+resetButton.Position = UDim2.fromOffset(740, 28)
+
+-- ===== หน้า Teleport : บันทึกจุดวาร์ป =====
+local spots = {}
+for i = 1, 3 do
+	local card = box(pages.Teleport, 25, 100 + (i - 1) * 100, 915, 86, DARK, 17, 5)
+	stroke(card, RED, 2, .45)
+	text(card, "📍 จุดที่ " .. i, 30, 0, 450, 86, 28, Enum.Font.GothamBold, WHITE, 6)
+	lockButton(card, 560, "บันทึก", function()
+		local character = player.Character
+		if character then
+			spots[i] = character:GetPivot()
+			notify("บันทึกจุดที่ " .. i .. " แล้ว")
+		end
+	end)
+	lockButton(card, 745, "วาร์ป", function()
+		local character, humanoid = player.Character, getHumanoid()
+		if not spots[i] then
+			notify("จุดที่ " .. i .. " ยังไม่ได้บันทึก")
+		elseif character and humanoid then
+			humanoid.Sit = false
+			character:PivotTo(spots[i])
+		end
+	end)
+end
+text(pages.Teleport, "ปุ่มลัด:  F บิน  •  N Noclip  •  G ล็อกเป้า  •  H ไฮไลท์", 30, 420, 900, 40, 24)
+
+-- ===== หน้า Home =====
+local home = pages.Home
+text(home, "👑", 20, 18, 70, 60, 48, nil, RED, 2, true)
+text(home, 'Welcome to <font color="#ff2337">Nuth Hub!</font>', 100, 15, 560, 45, 37, Enum.Font.GothamBlack)
+text(home, 'ขอบคุณที่เข้ามาใช้งานครับ <font color="#ff2337">♥</font>', 100, 62, 560, 35, 27)
+local status = box(home, 738, 28, 205, 52, DARK, 26, 2)
+stroke(status, RED, 2, .5)
+local dot = box(status, 24, 17, 18, 18, Color3.fromRGB(30, 235, 90), 9, 3)
+text(status, 'Status : <font color="#1eeb5a">Online</font>', 52, 0, 150, 52, 20)
+TweenService:Create(dot, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{BackgroundTransparency = .6}):Play()
+
+local banner = box(home, 12, 120, 941, 300, WHITE, 22, 2)
+banner.ClipsDescendants = true
+grad(banner, DARK, BLOOD, 0)
+stroke(banner, Color3.fromRGB(255, 90, 105), 2)
+do -- แบนเนอร์วาดเอง (เปลี่ยนสีตามธีม)
+	for i = 4, 1, -1 do
+		local d = 220 + i * 45
+		box(banner, 660 - d / 2, 145 - d / 2, d, d, RED, d, 2, .72 + i * .05)
+	end
+	grad(box(banner, 550, 35, 220, 220, WHITE, 110, 3), Color3.fromRGB(255, 225, 225), Color3.fromRGB(255, 80, 95), 60)
+	local slogan = text(banner, 'Dream <font color="#ff2337">Big</font>\nPlay <font color="#ff2337">Hard</font>',
+		40, 55, 420, 170, 66, Enum.Font.PermanentMarker, WHITE, 5, true)
+	slogan.Rotation = -6
+	box(banner, 75, 245, 340, 7, RED, 4, 5).Rotation = -9
+end
+local art = image(banner, CONFIG.Banner, 0, 0, 941, 300, 6, Enum.ScaleType.Crop) -- รูปเปลี่ยนตามธีม
+round(art, 22)
+
+local cards = {{"🛡️", "Safe & Secure", "ปลอดภัย 100%"}, {"⚡", "No Lag", "ลื่นไหล ไม่มีหน่วง"},
+	{"⭐", "UI Premium", "สวยงาม ทันสมัย"}}
+for i, c in ipairs(cards) do
+	local card = box(home, 12 + (i - 1) * 317, 435, 307, 96, WHITE, 18, 2)
+	grad(card, Color3.fromRGB(60, 16, 28), DARK)
+	stroke(card, RED, 2, .45)
+	text(card, c[1], 12, 0, 70, 96, 44, nil, WHITE, 2, true)
+	text(card, c[2], 95, 18, 205, 32, 24)
+	text(card, c[3], 95, 52, 205, 26, 19, Enum.Font.Gotham, Color3.fromRGB(215, 195, 200))
+end
+select("Home")
+
+-- ===== ประกายไฟลอย =====
+for i = 1, 24 do
+	local s = math.random(3, 8)
+	local p = box(root, math.random(0, 1415), 850, s, s, Color3.fromRGB(255, 75, 70), s, 9, .2)
+	TweenService:Create(p, TweenInfo.new(math.random(40, 90) / 10, Enum.EasingStyle.Linear,
+		Enum.EasingDirection.Out, -1, false, math.random(0, 50) / 10),
+		{Position = UDim2.fromOffset(math.random(0, 1415), math.random(0, 500)), BackgroundTransparency = 1}):Play()
+end
+-- ขอบและแสงเรืองเต้นเป็นจังหวะ
+local pulse = TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+for i, g in ipairs(glows) do TweenService:Create(g, pulse, {Transparency = .84 + i * .03}):Play() end
+TweenService:Create(edgeGrad, TweenInfo.new(5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
+	{Rotation = 405}):Play()
+
+-- ===== เปิด / ปิด / ลาก =====
+local openBtn = new("ImageButton", {Position = UDim2.new(0, 16, .5, -35), Size = UDim2.fromOffset(70, 70),
+	BackgroundColor3 = DARK, Image = CONFIG.Logo, Visible = false}, gui)
+round(openBtn, 18); stroke(openBtn, RED, 3)
+
+local function show(on)
+	openBtn.Visible = not on
+	root.Visible = on
+	if on then
+		scale.Scale = fit() * .8
+		tween(scale, .35, {Scale = fit()})
+	end
+end
+minBtn.Activated:Connect(function() show(false) end)
+closeBtn.Activated:Connect(function() gui:Destroy() end)
+openBtn.Activated:Connect(function() show(true) end)
+
+local dragging, start, origin
+header.Active = true
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging, start, origin = input, input.Position, root.Position
+	end
+end)
+local c1 = UIS.InputChanged:Connect(function(input)
+	if dragging and (input == dragging or input.UserInputType == Enum.UserInputType.MouseMovement) then
+		local d = input.Position - start
+		root.Position = UDim2.new(origin.X.Scale, origin.X.Offset + d.X, origin.Y.Scale, origin.Y.Offset + d.Y)
+	end
+end)
+local c2 = UIS.InputEnded:Connect(function(input)
+	if input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = nil end
+end)
+local c3 = UIS.InputBegan:Connect(function(input, typing)
+	if not typing and input.KeyCode == Enum.KeyCode.RightShift and root:GetAttribute("Ready") then show(not root.Visible) end
+end)
+local loaded = false
+local hotkeys = {
+	[Enum.KeyCode.F] = toggleFly, [Enum.KeyCode.N] = toggleNoclip,
+	[Enum.KeyCode.G] = toggleLock, [Enum.KeyCode.H] = toggleHighlight,
+}
+local c5 = UIS.InputBegan:Connect(function(input, typing)
+	if not typing and loaded and hotkeys[input.KeyCode] then hotkeys[input.KeyCode]() end
+end)
+local c4 = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function() scale.Scale = fit() end)
+
+-- ปิดทุกฟังก์ชันเมื่อ UI ถูกลบ
+gui.Destroying:Connect(function()
+	c1:Disconnect(); c2:Disconnect(); c3:Disconnect(); c4:Disconnect(); c5:Disconnect()
+	setFly(false)
+	speedEnabled, jumpEnabled, lockEnabled, highlightEnabled = false, false, false, false
+	applySpeed()
+	applyJump()
+	setNoclip(false)
+	lockConnection:Disconnect()
+	leaveConnection:Disconnect()
+	camera.FieldOfView = baseFov
+	respawnConnection:Disconnect()
+	removingConnection:Disconnect()
+	for _, other in ipairs(Players:GetPlayers()) do removeHighlight(other) end
+end)
+
+-- ===== ปุ่มเลือกธีมในหน้าตั้งค่า =====
+local settings = pages.Settings
+for _, child in ipairs(settings:GetChildren()) do
+	if child.Text:find("ยังว่าง") then child:Destroy() end
+end
+text(settings, "เลือกสีธีม", 30, 100, 400, 40, 28)
+
+for _, o in ipairs(gui:GetDescendants()) do
+	local props = {}
+	if o:IsA("GuiObject") then table.insert(props, "BackgroundColor3") end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then
+		table.insert(props, "TextColor3")
+		-- จำเฉพาะข้อความที่มีสีธีม ข้อความปุ่มจะได้ไม่ถูกรีเซ็ต
+		if o.Text:find("#ff2337") then table.insert(props, "Text") end
+	end
+	if o:IsA("UIStroke") or o:IsA("UIGradient") then table.insert(props, "Color") end
+	for _, prop in ipairs(props) do
+		if not (originals[o] and originals[o][prop]) then paint(o, prop, o[prop]) end
+	end
+end
+
+local marks = {}
+local function setTheme(t)
+	theme = t
+	for o, props in pairs(originals) do
+		for prop, value in pairs(props) do o[prop] = convert(value) end
+	end
+	art.Image = theme.banner or ""
+	art.Visible = art.Image ~= "" -- ธีมที่ไม่มีรูปใช้แบนเนอร์วาดเอง
+	for item, line in pairs(marks) do line.Thickness = item == t and 5 or 1 end
+end
+for i, t in ipairs(THEMES) do
+	local b = new("TextButton", {Position = UDim2.fromOffset(30 + (i - 1) * 153, 160),
+		Size = UDim2.fromOffset(142, 90), BackgroundColor3 = t.preview, Text = t.name,
+		TextColor3 = WHITE, TextSize = 28, Font = Enum.Font.GothamBold, ZIndex = 5}, settings)
+	round(b, 18)
+	marks[t] = stroke(b, WHITE, 1)
+	b.Activated:Connect(function() setTheme(t) end)
+end
+setTheme(THEMES[1])
+
+-- ===== หน้าโหลดก่อนเข้า =====
+root.Visible = false
+local loader = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = DARK,
+	BorderSizePixel = 0, ZIndex = 100}, gui)
+local center = new("Frame", {AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .5),
+	Size = UDim2.fromOffset(300, 240), BackgroundTransparency = 1}, loader)
+round(image(center, CONFIG.Logo, 90, 0, 120, 120, 2), 60)
+text(center, "Nuth Hub", 0, 130, 300, 36, 30, Enum.Font.PermanentMarker, WHITE, 2, true)
+local percent = text(center, "กำลังโหลด 0%", 0, 172, 300, 26, 18, nil, WHITE, 2, true)
+local track = box(center, 0, 210, 300, 10, Color3.fromRGB(60, 30, 40), 5, 2)
+local fill = box(track, 0, 0, 0, 10, convert(RED), 5, 3)
+
+task.spawn(function()
+	local assets = {CONFIG.Logo}
+	for _, t in ipairs(THEMES) do
+		if t.banner then table.insert(assets, t.banner) end
+	end
+	for index, asset in ipairs(assets) do
+		pcall(function() game:GetService("ContentProvider"):PreloadAsync({asset}) end)
+		if not gui.Parent then return end
+		local progress = index / #assets
+		tween(fill, .25, {Size = UDim2.fromOffset(300 * progress, 10)})
+		percent.Text = "กำลังโหลด " .. math.floor(progress * 100) .. "%"
+		task.wait(.3)
+	end
+	if not gui.Parent then return end
+	loader:Destroy()
+	loaded = true
+	root:SetAttribute("Ready", true)
+	show(true)
+	notify("ยินดีต้อนรับสู่ Nuth Hub")
+end)
